@@ -151,6 +151,7 @@
     <Content Include="Scripts\altNguoiDungDoanhNghiep.sql" />
     <Content Include="Scripts\altNguoiDungDoanhNghiep_RemoveUniqueKhachHang.sql" />
     <Content Include="Scripts\sp_UpsertDanhMucKhachHang.sql" />
+    <Content Include="Scripts\sp_UpsertDanhMucKhachHang_Sql2014.sql" />
     <Content Include="Scripts\tblDanhMucLoaiTaiKhoanKhachHangDoiLenh.sql" />
     <Content Include="Scripts\tblLenhOnlines.sql" />
     <Content Include="Scripts\spLenhOnlineChiTiet.sql" />

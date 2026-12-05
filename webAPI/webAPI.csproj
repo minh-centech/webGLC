@@ -55,11 +55,17 @@
     <Reference Include="coreDTO">
       <HintPath>bin\coreDTO.dll</HintPath>
     </Reference>
+    <Reference Include="Dapper, Version=2.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\Dapper.2.1.100\lib\net461\Dapper.dll</HintPath>
+    </Reference>
     <Reference Include="EPPlus, Version=4.5.3.3, Culture=neutral, PublicKeyToken=ea159fdaa78159a1, processorArchitecture=MSIL">
       <HintPath>..\packages\EPPlus.4.5.3.3\lib\net40\EPPlus.dll</HintPath>
     </Reference>
     <Reference Include="EPPlus.Interfaces, Version=8.6.2.0, Culture=neutral, PublicKeyToken=a694d7f3b0907a61, processorArchitecture=MSIL">
       <HintPath>..\packages\EPPlus.Interfaces.8.6.2\lib\net462\EPPlus.Interfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.8, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.10.0.8\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="Microsoft.IO.RecyclableMemoryStream, Version=3.0.1.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
@@ -86,15 +92,15 @@
     <Reference Include="System.Numerics.Vectors, Version=4.1.4.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
       <HintPath>..\packages\System.Numerics.Vectors.4.5.0\lib\net46\System.Numerics.Vectors.dll</HintPath>
     </Reference>
-    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=6.0.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.6.1.2\lib\net462\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
     </Reference>
     <Reference Include="System.Security" />
     <Reference Include="System.Security.Cryptography.Xml, Version=8.0.0.4, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
       <HintPath>..\packages\System.Security.Cryptography.Xml.8.0.4\lib\net462\System.Security.Cryptography.Xml.dll</HintPath>
     </Reference>
-    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.5.4\lib\net461\System.Threading.Tasks.Extensions.dll</HintPath>
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.6.3\lib\net462\System.Threading.Tasks.Extensions.dll</HintPath>
     </Reference>
     <Reference Include="System.Web.Cors, Version=5.3.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
       <HintPath>..\packages\Microsoft.AspNet.Cors.5.3.0\lib\net45\System.Web.Cors.dll</HintPath>
@@ -136,6 +142,7 @@
   <ItemGroup>
     <Content Include="Global.asax" />
     <Content Include="Scripts\insert_taikhoan_thuongvu.sql" />
+    <Content Include="Scripts\LichSuCapNhatKhachHang.sql" />
     <Content Include="Scripts\reset_pass.sql" />
     <Content Include="Scripts\spLenhOnlines.sql" />
     <Content Include="Scripts\altLenhOnlines.sql" />
@@ -143,6 +150,7 @@
     <Content Include="Scripts\altDanhMucKhachHangDoiLenh.sql" />
     <Content Include="Scripts\altNguoiDungDoanhNghiep.sql" />
     <Content Include="Scripts\altNguoiDungDoanhNghiep_RemoveUniqueKhachHang.sql" />
+    <Content Include="Scripts\sp_UpsertDanhMucKhachHang.sql" />
     <Content Include="Scripts\tblDanhMucLoaiTaiKhoanKhachHangDoiLenh.sql" />
     <Content Include="Scripts\tblLenhOnlines.sql" />
     <Content Include="Scripts\spLenhOnlineChiTiet.sql" />
@@ -159,6 +167,7 @@
     <Compile Include="Controllers\ConfigHDDTController.cs" />
     <Compile Include="Controllers\DanhMucKhachHangDoiLenhController.cs" />
     <Compile Include="Controllers\HealthCheckController.cs" />
+    <Compile Include="Controllers\KhachHangController.cs" />
     <Compile Include="Controllers\StatusController.cs" />
     <Compile Include="Controllers\LenhOnlinesController.cs" />
     <Compile Include="Controllers\TaiLieuController.cs" />
@@ -168,6 +177,8 @@
     <Compile Include="Models\DanhMucKhachHangDoiLenhDeleteRequest.cs" />
     <Compile Include="Models\DanhMucKhachHangDoiLenhSavePersonalDocumentsRequest.cs" />
     <Compile Include="Models\DanhMucKhachHangDoiLenhSavePersonalProfileRequest.cs" />
+    <Compile Include="Models\KhachHangUpsertRequest.cs" />
+    <Compile Include="Models\LichSuCapNhatResponse.cs" />
     <Compile Include="Models\TaiLieuModels.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Content Include="Scripts\altDanhMucLoaiTaiKhoanKhachHangDoiLenh.sql" />

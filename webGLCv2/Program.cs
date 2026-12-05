@@ -64,6 +64,8 @@ builder.Services.AddScoped<LegacyCustomerPortalService>(serviceProvider =>
     return new LegacyCustomerPortalService(httpClientFactory.CreateClient("LegacyApi"), emailHelper);
 });
 
+builder.Services.AddScoped<KhachHangService>();
+
 builder.Services.AddScoped<MaSoThueHelper>();
 
 // Cấu hình Named Client mới cho OnlineOrderService

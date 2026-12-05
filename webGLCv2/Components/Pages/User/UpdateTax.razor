@@ -1,0 +1,552 @@
+﻿@page "/user/update-tax"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@inject KhachHangService KhachHangService
+@inject OnlineOrderService OnlineOrderService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Cập nhật mã số thuế</PageTitle>
+
+<section class="page-shell">
+    <header class="page-header">
+        <div>
+            <p class="page-kicker">User Workspace</p>
+            <h1>Cập nhật mã số thuế</h1>
+            <p class="page-subtitle">Tra cứu mã số thuế trên hệ thống để cập nhật thông tin hoặc thêm mới doanh nghiệp xuất hóa đơn điện tử.</p>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(FeedbackMessage))
+    {
+        <div class="portal-alert @(FeedbackIsError ? "portal-alert-error" : "portal-alert-success")" style="margin-bottom: 16px;">
+            @FeedbackMessage
+        </div>
+    }
+
+    <!-- KHỐI 1: TRA CỨU & FORM THÊM MỚI / CẬP NHẬT -->
+    <section class="workspace-card">
+        <div class="section-heading">
+            <div>
+                <h2>@(HasSearched ? (IsExistingTaxCode ? "Cập nhật thông tin doanh nghiệp" : "Thêm mới doanh nghiệp") : "Tra cứu mã số thuế")</h2>
+                <p>
+                    @if (!HasSearched)
+                    {
+                        <span>Nhập mã số thuế và nhấn <strong>Tra cứu</strong> (hoặc phím Enter) để kiểm tra dữ liệu trên hệ thống.</span>
+                    }
+                    else if (IsExistingTaxCode)
+                    {
+                        <span>Mã số thuế đã tồn tại. Bạn có thể chỉnh sửa <strong>Tên công ty</strong> hoặc <strong>Địa chỉ</strong> bên dưới.</span>
+                    }
+                    else
+                    {
+                        <span>Mã số thuế chưa có trên hệ thống. Vui lòng điền đầy đủ <strong>Tên công ty</strong> và <strong>Địa chỉ</strong> để thêm mới.</span>
+                    }
+                </p>
+            </div>
+
+            @if (HasSearched)
+            {
+                <button type="button" class="portal-secondary-action" @onclick="ResetSearch">
+                    Tra cứu MST khác
+                </button>
+            }
+        </div>
+
+        <!-- BƯỚC 1: Ô NHẬP MÃ SỐ THUẾ & NÚT TRA CỨU -->
+        <div class="field-grid">
+            <div class="field-card wide">
+                <label class="portal-label" for="SearchTaxCode">Mã số thuế <span style="color: #dc2626;">*</span></label>
+                <div class="input-action-row" style="align-items: center;">
+                    <input id="SearchTaxCode"
+                           class="portal-input input-action-field"
+                           @bind="TaxSearchInput"
+                           @bind:event="oninput"
+                           @onkeydown="HandleSearchKeyDownAsync"
+                           disabled="@(HasSearched || IsSearching)"
+                           placeholder="Nhập mã số thuế (VD: 0201234567)..." />
+
+                    @if (!HasSearched)
+                    {
+                        <button type="button" class="portal-primary-action" disabled="@IsSearching" @onclick="SearchTaxCodeAsync">
+                            @(IsSearching ? "Đang tra cứu..." : "Tra cứu")
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="field-card">
+                <label class="portal-label" for="EmailThucHien">Email thực hiện</label>
+                <input id="EmailThucHien" class="portal-input" value="@AccountEmail" readonly disabled />
+            </div>
+        </div>
+
+        <!-- THÔNG BÁO TRẠNG THÁI SAU KHI TRA CỨU -->
+        @if (!string.IsNullOrWhiteSpace(LookupStatusMessage))
+        {
+            <div class="portal-alert @(IsExistingTaxCode ? "portal-alert-success" : "portal-alert-warning")" style="margin-top: 16px;">
+                @LookupStatusMessage
+            </div>
+        }
+
+        <!-- BƯỚC 2: FORM NHẬP LIỆU -->
+        @if (HasSearched)
+        {
+            <EditForm Model="FormModel" OnValidSubmit="RequestConfirmBeforeSubmit" FormName="upsert-tax-form" style="margin-top: 16px;">
+                <div class="field-grid">
+                    <div class="field-card field-span-3">
+                        <label class="portal-label" for="TenCongTy">
+                            Tên công ty @if (!IsExistingTaxCode) {
+                            <span style="color: #dc2626;">*</span>
+                        }
+                    </label>
+                    <InputText id="TenCongTy"
+                               class="portal-input"
+                               maxlength="255"
+                               @bind-Value="FormModel.TenCongTy"
+                               placeholder="@(IsExistingTaxCode ? "Để trống nếu giữ nguyên tên công ty cũ..." : "Nhập đầy đủ tên công ty...")" />
+                </div>
+
+                <div class="field-card field-span-3">
+                    <label class="portal-label" for="DiaChi">
+                        Địa chỉ @if (!IsExistingTaxCode) {
+                        <span style="color: #dc2626;">*</span>
+                    }
+                </label>
+                <InputText id="DiaChi"
+                           class="portal-input"
+                           maxlength="512"
+                           @bind-Value="FormModel.DiaChi"
+                           placeholder="@(IsExistingTaxCode ? "Để trống nếu giữ nguyên địa chỉ cũ..." : "Nhập đầy đủ địa chỉ công ty...")" />
+            </div>
+        </div>
+
+        <div class="form-actions" style="margin-top: 16px;">
+            <button type="submit" class="portal-primary-action" disabled="@IsSubmitting">
+                @(IsExistingTaxCode ? "Lưu cập nhật" : "Thêm mới doanh nghiệp")
+            </button>
+            <button type="button" class="portal-secondary-action" @onclick="ResetSearch" disabled="@IsSubmitting">
+                Hủy bỏ
+            </button>
+        </div>
+    </EditForm>
+}
+</section>
+
+<!-- KHỐI 2: LỊCH SỬ MÃ SỐ THUẾ ĐÃ CẬP NHẬT -->
+<section class="workspace-card" style="margin-top: 16px;">
+    <div class="section-heading">
+        <div>
+            <h2>Lịch sử mã số thuế đã cập nhật</h2>
+            <p>Bấm trực tiếp vào một dòng bên dưới để mở nhanh form cập nhật cho mã số thuế đó.</p>
+        </div>
+        <button type="button" class="portal-secondary-action" @onclick="LoadHistoryAsync" disabled="@IsLoadingHistory">
+            @(IsLoadingHistory ? "Đang tải..." : "Làm mới")
+        </button>
+    </div>
+
+    @if (IsLoadingHistory)
+    {
+        <div class="portal-empty-state compact">
+            <div class="portal-empty-icon">...</div>
+            <h2>Đang tải lịch sử</h2>
+            <p>Hệ thống đang đồng bộ danh sách mã số thuế đã thao tác.</p>
+        </div>
+    }
+    else if (LichSuList.Count == 0)
+    {
+        <div class="portal-empty-state compact">
+            <div class="portal-empty-icon">0</div>
+            <h2>Chưa có lịch sử cập nhật</h2>
+            <p>Tài khoản của bạn chưa thực hiện thêm mới hoặc chỉnh sửa mã số thuế nào.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-shell">
+            <table class="portal-table">
+                <thead>
+                    <tr>
+                        <th>Mã số thuế</th>
+                        <th>Tên công ty</th>
+                        <th>Địa chỉ</th>
+                        <th>Thời gian cập nhật</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in LichSuList)
+                    {
+                        <tr style="cursor: pointer; @(SelectedHistoryId == item.IDLichSu ? "background-color: rgba(37, 99, 235, 0.06);" : "")"
+                            @onclick="() => SelectHistoryItem(item)">
+                            <td><strong>@item.MaSoThue</strong></td>
+                            <td>@item.TenCongTy</td>
+                            <td>@item.DiaChi</td>
+                            <td>@item.ThoiGian.ToString("HH:mm:ss dd/MM/yyyy")</td>
+                            <td>
+                                <button type="button" class="portal-secondary-action" @onclick:stopPropagation="true" @onclick="() => SelectHistoryItem(item)">
+                                    Cập nhật
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+</section>
+
+<!-- POPUP CẢNH BÁO QUAN TRỌNG VỀ HÓA ĐƠN ĐIỆN TỬ TRƯỚC KHI LƯU -->
+@if (IsConfirmModalOpen)
+{
+    <div class="portal-modal-backdrop" @onclick="CloseConfirmModal">
+        <div class="portal-modal" @onclick:stopPropagation="true" style="max-width: 600px; width: min(100%, 600px);">
+            <h3 style="color: #b45309;">⚠️ Cảnh báo quan trọng về Hóa đơn điện tử</h3>
+            <p>
+                Thông tin doanh nghiệp dưới đây sẽ được sử dụng trực tiếp để <strong>phát hành Hóa đơn điện tử</strong>.
+                Mọi sai sót về tên công ty hoặc địa chỉ có thể làm chậm trễ việc xuất hóa đơn và phát sinh thủ tục điều chỉnh/hủy hóa đơn.
+            </p>
+
+            <div class="portal-alert portal-alert-warning" style="margin-top: 12px;">
+                <div><strong>Mã số thuế:</strong> @FormModel.MaSoThue</div>
+                <div style="margin-top: 4px;">
+                    <strong>Tên công ty:</strong>
+                    @(string.IsNullOrWhiteSpace(FormModel.TenCongTy) ? "(Giữ nguyên theo dữ liệu hiện tại)" : FormModel.TenCongTy)
+                </div>
+                <div style="margin-top: 4px;">
+                    <strong>Địa chỉ:</strong>
+                    @(string.IsNullOrWhiteSpace(FormModel.DiaChi) ? "(Giữ nguyên theo dữ liệu hiện tại)" : FormModel.DiaChi)
+                </div>
+            </div>
+
+            <p style="margin-top: 12px; font-weight: 600;">
+                Bạn xác nhận thông tin trên đã hoàn toàn chính xác và muốn tiếp tục lưu không?
+            </p>
+
+            <div class="portal-modal-actions" style="justify-content: flex-end; gap: 12px; margin-top: 16px;">
+                <button type="button" class="portal-secondary-action" @onclick="CloseConfirmModal" disabled="@IsSubmitting">
+                    Không, kiểm tra lại
+                </button>
+                <button type="button" class="portal-primary-action" @onclick="ConfirmAndSubmitAsync" disabled="@IsSubmitting">
+                    @(IsSubmitting ? "Đang lưu dữ liệu..." : "Có, tiếp tục lưu")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "mst")]
+    public string? TaxCodeFromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "fromOrder")]
+    public string? FromOrder { get; set; }
+
+    private bool _hasAppliedQueryParam;
+
+    private KhachHangUpsertRequest FormModel = new();
+    private readonly List<LichSuCapNhatResponse> LichSuList = new();
+    private string AccountEmail = string.Empty;
+
+    private string TaxSearchInput = string.Empty;
+    private bool IsSearching;
+    private bool HasSearched;
+    private bool IsExistingTaxCode;
+    private string? LookupStatusMessage;
+
+    private bool IsConfirmModalOpen;
+    private bool IsSubmitting;
+    private bool IsLoadingHistory = true;
+    private string? FeedbackMessage;
+    private bool FeedbackIsError;
+    private long? SelectedHistoryId;
+
+    private sealed class SavedNewOrderState
+    {
+        public string ReturnUrl { get; set; } = string.Empty;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        AccountEmail = user.FindFirst(ClaimTypes.Email)?.Value
+                       ?? user.Identity?.Name
+                       ?? string.Empty;
+
+        await LoadHistoryAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Nếu người dùng bấm từ form NewOnlineOrder sang kèm ?mst=... thì tự động tra cứu ngay
+        if (!_hasAppliedQueryParam && !string.IsNullOrWhiteSpace(TaxCodeFromQuery))
+        {
+            _hasAppliedQueryParam = true;
+            TaxSearchInput = TaxCodeFromQuery.Trim();
+            await SearchTaxCodeAsync();
+        }
+    }
+
+    private async Task HandleSearchKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !HasSearched && !IsSearching)
+        {
+            await SearchTaxCodeAsync();
+        }
+    }
+
+    private async Task SearchTaxCodeAsync()
+    {
+        FeedbackMessage = null;
+        LookupStatusMessage = null;
+        SelectedHistoryId = null;
+
+        var taxCode = TaxSearchInput?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(taxCode))
+        {
+            FeedbackMessage = "Vui lòng nhập mã số thuế trước khi tra cứu.";
+            FeedbackIsError = true;
+            return;
+        }
+
+        IsSearching = true;
+        try
+        {
+            var existingCompany = await OnlineOrderService.LookupCompanyByMaSoThueAsync(taxCode);
+
+            if (existingCompany is not null)
+            {
+                OpenUpdateForm(taxCode, existingCompany.Ten, existingCompany.DiaChi);
+            }
+            else
+            {
+                OpenCreateForm(taxCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Nếu service ném exception báo "Không tìm thấy..." -> Chuyển sang form Thêm mới
+            if (ex.Message.Contains("Không tìm thấy", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenCreateForm(taxCode);
+            }
+            else
+            {
+                FeedbackMessage = $"Lỗi khi tra cứu mã số thuế: {ex.Message}";
+                FeedbackIsError = true;
+            }
+        }
+        finally
+        {
+            IsSearching = false;
+        }
+    }
+
+    private void OpenUpdateForm(string taxCode, string? companyName, string? address)
+    {
+        HasSearched = true;
+        IsExistingTaxCode = true;
+        FormModel = new KhachHangUpsertRequest
+        {
+            MaSoThue = taxCode,
+            TenCongTy = companyName,
+            DiaChi = address,
+            EmailNguoiCapNhat = AccountEmail
+        };
+        LookupStatusMessage = $"Tìm thấy thông tin doanh nghiệp cho MST {taxCode}. Bạn có thể chỉnh sửa bên dưới.";
+    }
+
+    private void OpenCreateForm(string taxCode)
+    {
+        HasSearched = true;
+        IsExistingTaxCode = false;
+        FormModel = new KhachHangUpsertRequest
+        {
+            MaSoThue = taxCode,
+            TenCongTy = string.Empty,
+            DiaChi = string.Empty,
+            EmailNguoiCapNhat = AccountEmail
+        };
+        LookupStatusMessage = $"Mã số thuế {taxCode} chưa có trong hệ thống. Vui lòng nhập đầy đủ Tên công ty và Địa chỉ để thêm mới.";
+    }
+
+    // Bước 1 khi bấm Lưu: Validate cơ bản rồi bật Popup xác nhận HĐĐT
+    private void RequestConfirmBeforeSubmit()
+    {
+        FeedbackMessage = null;
+
+        if (!IsExistingTaxCode && (string.IsNullOrWhiteSpace(FormModel.TenCongTy) || string.IsNullOrWhiteSpace(FormModel.DiaChi)))
+        {
+            FeedbackMessage = "Mã số thuế chưa tồn tại, vui lòng nhập đầy đủ Tên công ty và Địa chỉ.";
+            FeedbackIsError = true;
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(FormModel.TenCongTy) && FormModel.TenCongTy.Trim().Length > 255)
+        {
+            FeedbackMessage = "Tên công ty không được vượt quá 255 ký tự.";
+            FeedbackIsError = true;
+            return;
+        }
+
+        FormModel.MaSoThue = TaxSearchInput.Trim();
+        FormModel.EmailNguoiCapNhat = AccountEmail;
+        IsConfirmModalOpen = true;
+    }
+
+    private void CloseConfirmModal()
+    {
+        if (!IsSubmitting)
+        {
+            IsConfirmModalOpen = false;
+        }
+    }
+
+    // Bước 2: Người dùng bấm "Có, tiếp tục lưu" trên popup cảnh báo
+    private async Task ConfirmAndSubmitAsync()
+    {
+        IsSubmitting = true;
+        FeedbackMessage = null;
+
+        try
+        {
+            var (success, message) = await KhachHangService.UpsertKhachHangAsync(FormModel);
+
+            IsConfirmModalOpen = false;
+            FeedbackMessage = message;
+            FeedbackIsError = !success;
+
+            if (success)
+            {
+                if (FromOrder == "1")
+                {
+                    var baseUrl = "/user/orders/new";
+                    try
+                    {
+                        var json = await JS.InvokeAsync<string?>("sessionStorage.getItem", "new_order_draft_state");
+                        if (!string.IsNullOrWhiteSpace(json))
+                        {
+                            var state = System.Text.Json.JsonSerializer.Deserialize<SavedNewOrderState>(json);
+                            if (!string.IsNullOrWhiteSpace(state?.ReturnUrl))
+                            {
+                                baseUrl = state.ReturnUrl;
+                            }
+                        }
+                    }
+                    catch { }
+
+                    var redirectUrl = BuildRedirectUrlWithTaxCode(baseUrl, FormModel.MaSoThue);
+                    NavigationManager.NavigateTo(redirectUrl);
+                    return;
+                }
+
+                IsExistingTaxCode = true;
+                LookupStatusMessage = null;
+                await LoadHistoryAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            IsConfirmModalOpen = false;
+            FeedbackMessage = $"Lỗi hệ thống: {ex.Message}";
+            FeedbackIsError = true;
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    // Hàm gắn hoặc ghi đè tham số ?mst=... vào returnUrl mà không làm mất houseBill, soCont, checksum...
+    private static string BuildRedirectUrlWithTaxCode(string returnUrl, string taxCode)
+    {
+        var basePart = returnUrl;
+        var queryPart = string.Empty;
+
+        var queryIndex = returnUrl.IndexOf('?');
+        if (queryIndex >= 0)
+        {
+            basePart = returnUrl.Substring(0, queryIndex);
+            queryPart = returnUrl.Substring(queryIndex + 1);
+        }
+
+        // Lọc bỏ tham số mst cũ (nếu có) để thay bằng mst vừa cập nhật
+        var existingParams = queryPart
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !p.StartsWith("mst=", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        existingParams.Add($"mst={Uri.EscapeDataString(taxCode)}");
+
+        return $"{basePart}?{string.Join("&", existingParams)}";
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(AccountEmail))
+        {
+            IsLoadingHistory = false;
+            return;
+        }
+
+        IsLoadingHistory = true;
+        try
+        {
+            var data = await KhachHangService.GetLichSuCapNhatAsync(AccountEmail);
+            LichSuList.Clear();
+            LichSuList.AddRange(data);
+        }
+        catch (Exception ex)
+        {
+            FeedbackMessage = $"Không thể tải lịch sử: {ex.Message}";
+            FeedbackIsError = true;
+        }
+        finally
+        {
+            IsLoadingHistory = false;
+        }
+    }
+
+    private void SelectHistoryItem(LichSuCapNhatResponse item)
+    {
+        SelectedHistoryId = item.IDLichSu;
+        FeedbackMessage = null;
+
+        TaxSearchInput = item.MaSoThue;
+        HasSearched = true;
+        IsExistingTaxCode = true;
+        LookupStatusMessage = $"Đang chỉnh sửa thông tin của MST {item.MaSoThue}.";
+
+        FormModel = new KhachHangUpsertRequest
+        {
+            MaSoThue = item.MaSoThue,
+            TenCongTy = item.TenCongTy,
+            DiaChi = item.DiaChi,
+            EmailNguoiCapNhat = AccountEmail
+        };
+    }
+
+    private void ResetSearch()
+    {
+        TaxSearchInput = string.Empty;
+        HasSearched = false;
+        IsExistingTaxCode = false;
+        LookupStatusMessage = null;
+        FeedbackMessage = null;
+        SelectedHistoryId = null;
+        IsConfirmModalOpen = false;
+
+        FormModel = new KhachHangUpsertRequest
+        {
+            EmailNguoiCapNhat = AccountEmail
+        };
+    }
+}

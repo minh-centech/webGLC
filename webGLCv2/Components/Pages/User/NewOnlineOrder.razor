@@ -155,18 +155,27 @@
                     <label class="portal-label">Mã số thuế</label>
                     <div class="input-action-row" style="align-items:flex-end;">
                         <div class="input-action-row input-action-field" style="gap:8px; align-items:flex-end;">
-                            <input class="portal-input input-action-field" @bind="TaxLookupInput" @bind:event="oninput" placeholder="Nhập mã số thuế" />
-                            
+                            <input class="portal-input input-action-field"
+                                   value="@TaxLookupInput"
+                                   @oninput="OnTaxLookupInputChanged"
+                                   @onkeydown="HandleTaxLookupKeyDownAsync"
+                                   placeholder="Nhập mã số thuế" />
                         </div>
-                        <button type="button" class="portal-primary-action" disabled="@TaxLookupIsBusy" @onclick="SearchTaxLookupAsync">Tra cứu</button>
-                        <button type="button" class="portal-secondary-action lookup-clear-action" disabled="@TaxLookupIsBusy" @onclick="ClearTaxLookupAsync" title="Xóa thông tin" aria-label="Xóa mã số thuế">Xóa mã số thuế</button>
+                        <button type="button" class="portal-primary-action" disabled="@TaxLookupIsBusy" @onclick="SearchTaxLookupAsync">
+                            @(TaxLookupIsBusy ? "Đang tra..." : "Tra cứu")
+                        </button>
+                        <button type="button" class="portal-secondary-action lookup-clear-action" disabled="@TaxLookupIsBusy" @onclick="ClearTaxLookupAsync" title="Xóa thông tin" aria-label="Xóa mã số thuế">
+                            Xóa mã số thuế
+                        </button>
                     </div>
                 </div>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(TaxLookupMessage))
             {
-                <div class="portal-alert @(TaxLookupIsError ? "portal-alert-error" : TaxLookupIsWarning ? "portal-alert-warning" : "portal-alert-success")" style="margin-top:12px;">@TaxLookupMessage</div>
+                <div class="portal-alert @(TaxLookupIsError ? "portal-alert-error" : TaxLookupIsWarning ? "portal-alert-warning" : "portal-alert-success")" style="margin-top:12px;">
+                    @TaxLookupMessage
+                </div>
             }
 
             @if (TaxLookupResult.Count > 0)
@@ -189,7 +198,26 @@
             <div class="portal-modal-actions tax-lookup-actions" style="justify-content:flex-end; gap:12px; margin-top:16px;">
                 @if (TaxLookupResult.Count > 0)
                 {
-                    <button type="button" class="portal-primary-action" @onclick="ApplyTaxLookupResultAsync" disabled="@TaxLookupIsBusy">Dùng dữ liệu này</button>
+                    <button type="button"
+                            class="portal-secondary-action"
+                            style="background-color: #f59e0b; border-color: #d97706; color: #ffffff; font-weight: 600;"
+                            @onclick="NavigateToUpdateTaxPage"
+                            disabled="@TaxLookupIsBusy">
+                        Cập nhật MST
+                    </button>
+                    <button type="button" class="portal-primary-action" @onclick="ApplyTaxLookupResultAsync" disabled="@TaxLookupIsBusy">
+                        Dùng dữ liệu này
+                    </button>
+                }
+                else if (TaxLookupNotFound)
+                {
+                    <button type="button"
+                            class="portal-secondary-action"
+                            style="background-color: #f59e0b; border-color: #d97706; color: #ffffff; font-weight: 600;"
+                            @onclick="NavigateToUpdateTaxPage"
+                            disabled="@TaxLookupIsBusy">
+                        Thêm mới MST
+                    </button>
                 }
                 <button type="button" class="portal-secondary-action" @onclick="CloseTaxLookupPopup">Đóng</button>
             </div>
@@ -198,6 +226,13 @@
 }
 
 @code {
+
+    // 1. Thêm parameter nhận MST trả về từ trang UpdateTax
+    [SupplyParameterFromQuery(Name = "mst")]
+    private string? TaxCodeFromQuery { get; set; }
+
+    private bool AppliedTaxCodeQuery { get; set; }
+
     private OnlineOrderDraft Draft { get; set; } = new();
     private EditContext EditContext { get; set; } = default!;
     private ValidationMessageStore ValidationMessages { get; set; } = default!;
@@ -237,6 +272,70 @@
     private List<TaxLookupRow> TaxLookupResult { get; set; } = new();
     private bool IsEnterprise => CurrentUserAccountType == 2;
 
+    private bool TaxLookupNotFound { get; set; }
+    private const string DraftStorageKey = "new_order_draft_state";
+
+    private sealed class SavedNewOrderState
+    {
+        public string ReturnUrl { get; set; } = string.Empty;
+        public string? CustomerName { get; set; }
+        public string? PhoneNumber { get; set; }
+        public string? IdentityNumber { get; set; }
+        public string? VehicleNumber { get; set; }
+        public string? HouseBill { get; set; }
+        public string? ContainerNumber { get; set; }
+        public string? DeclarationNumber { get; set; }
+        public string? PickupDateText { get; set; }
+        public long? IDctLenhNhapKhoHangNhapKhauChiTiet { get; set; }
+    }
+
+    private async Task NavigateToUpdateTaxPage()
+    {
+        var taxCode = TaxLookupInput?.Trim() ?? string.Empty;
+        var currentRelativeUrl = "/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri).TrimStart('/');
+
+        var state = new SavedNewOrderState
+        {
+            ReturnUrl = currentRelativeUrl,
+            CustomerName = Draft.CustomerName,
+            PhoneNumber = Draft.PhoneNumber,
+            IdentityNumber = Draft.IdentityNumber,
+            VehicleNumber = Draft.VehicleNumber,
+            HouseBill = Draft.HouseBill,
+            ContainerNumber = Draft.ContainerNumber,
+            DeclarationNumber = Draft.DeclarationNumber,
+            PickupDateText = PickupDateText,
+            IDctLenhNhapKhoHangNhapKhauChiTiet = Draft.IDctLenhNhapKhoHangNhapKhauChiTiet
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(state);
+        await JS.InvokeVoidAsync("sessionStorage.setItem", DraftStorageKey, json);
+
+        var targetUrl = string.IsNullOrWhiteSpace(taxCode)
+            ? "/user/update-tax?fromOrder=1"
+            : $"/user/update-tax?mst={Uri.EscapeDataString(taxCode)}&fromOrder=1";
+
+        NavigationManager.NavigateTo(targetUrl);
+    }
+
+    private void OnTaxLookupInputChanged(ChangeEventArgs e)
+    {
+        TaxLookupInput = e.Value?.ToString() ?? string.Empty;
+        TaxLookupNotFound = false;
+        TaxLookupResult.Clear();
+        TaxLookupMessage = null;
+        TaxLookupIsError = false;
+        TaxLookupIsWarning = false;
+    }
+
+    private async Task HandleTaxLookupKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !TaxLookupIsBusy)
+        {
+            await SearchTaxLookupAsync();
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         Draft.OrderDate = DateTime.Today;
@@ -251,22 +350,6 @@
         EnsureCompanyEmailFallback();
     }
 
-    protected override Task OnParametersSetAsync()
-    {
-        ValidateQueryIntegrity();
-
-        if (!AppliedQueryDefaults)
-        {
-            ApplyQueryDefaultsToDraft(markApplied: true);
-        }
-
-        if (!HouseBillQueryChecked && !string.IsNullOrWhiteSpace(HouseBillFromQuery))
-        {
-            return CheckHouseBillFromQueryAsync();
-        }
-
-        return Task.CompletedTask;
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -276,7 +359,140 @@
         }
 
         await JS.InvokeVoidAsync("orderDatePicker.initPickupDatePicker", "pickupDateInput");
+
+        // Nếu quay lại từ trang cập nhật MST -> Khôi phục toàn bộ dữ liệu đã nhập
+        if (!string.IsNullOrWhiteSpace(TaxCodeFromQuery))
+        {
+            await RestoreSavedDraftStateAsync();
+            await AutoFillCompanyFromQueryAsync(TaxCodeFromQuery.Trim());
+            StateHasChanged();
+        }
     }
+
+    private async Task RestoreSavedDraftStateAsync()
+    {
+        try
+        {
+            var json = await JS.InvokeAsync<string?>("sessionStorage.getItem", DraftStorageKey);
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return;
+            }
+
+            // Xóa ngay sau khi đọc để tránh ảnh hưởng lần tạo lệnh mới tiếp theo
+            await JS.InvokeVoidAsync("sessionStorage.removeItem", DraftStorageKey);
+
+            var state = System.Text.Json.JsonSerializer.Deserialize<SavedNewOrderState>(json);
+            if (state is null)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(state.CustomerName)) Draft.CustomerName = state.CustomerName;
+            if (!string.IsNullOrWhiteSpace(state.PhoneNumber)) Draft.PhoneNumber = state.PhoneNumber;
+            if (!string.IsNullOrWhiteSpace(state.IdentityNumber)) Draft.IdentityNumber = state.IdentityNumber;
+            if (!string.IsNullOrWhiteSpace(state.VehicleNumber)) Draft.VehicleNumber = state.VehicleNumber;
+            if (!string.IsNullOrWhiteSpace(state.HouseBill)) Draft.HouseBill = state.HouseBill;
+            if (!string.IsNullOrWhiteSpace(state.ContainerNumber)) Draft.ContainerNumber = state.ContainerNumber;
+            if (!string.IsNullOrWhiteSpace(state.DeclarationNumber)) Draft.DeclarationNumber = state.DeclarationNumber;
+            if (state.IDctLenhNhapKhoHangNhapKhauChiTiet.HasValue)
+            {
+                Draft.IDctLenhNhapKhoHangNhapKhauChiTiet = state.IDctLenhNhapKhoHangNhapKhauChiTiet;
+            }
+
+            if (!string.IsNullOrWhiteSpace(state.PickupDateText))
+            {
+                PickupDateText = state.PickupDateText;
+                SyncPickupDateFromText();
+            }
+        }
+        catch
+        {
+            // Bỏ qua nếu dữ liệu storage không hợp lệ
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        ValidateQueryIntegrity();
+
+        if (!AppliedQueryDefaults)
+        {
+            ApplyQueryDefaultsToDraft(markApplied: true);
+        }
+
+        // Tự động fill lại thông tin MST nếu được điều hướng từ trang UpdateTax về
+        // if (!AppliedTaxCodeQuery && !string.IsNullOrWhiteSpace(TaxCodeFromQuery))
+        // {
+        //     AppliedTaxCodeQuery = true;
+        //     await AutoFillCompanyFromQueryAsync(TaxCodeFromQuery.Trim());
+        // }
+
+        if (!HouseBillQueryChecked && !string.IsNullOrWhiteSpace(HouseBillFromQuery))
+        {
+            await CheckHouseBillFromQueryAsync();
+        }
+    }
+
+    private async Task AutoFillCompanyFromQueryAsync(string taxCode)
+    {
+        try
+        {
+            var company = await OnlineOrderService.LookupCompanyByMaSoThueAsync(taxCode);
+            if (company is null) return;
+
+            SelectedTaxCode = company.MaSoThue;
+            Draft.TaxCode = company.MaSoThue;
+            Draft.CompanyName = company.Ten;
+            Draft.CompanyAddress = company.DiaChi;
+
+            if (!string.IsNullOrWhiteSpace(company.Email))
+            {
+                Draft.CompanyEmail = company.Email;
+            }
+            EnsureCompanyEmailFallback();
+
+            if (!string.IsNullOrWhiteSpace(company.SoDienThoai) && string.IsNullOrWhiteSpace(Draft.PhoneNumber))
+            {
+                Draft.PhoneNumber = company.SoDienThoai;
+            }
+
+            if (IsEnterprise)
+            {
+                var existing = CustomerCompanies.FirstOrDefault(c =>
+                    string.Equals(c.MaSoThue, company.MaSoThue, StringComparison.OrdinalIgnoreCase));
+
+                if (existing is not null)
+                {
+                    existing.TenDoanhNghiep = company.Ten;
+                    existing.DiaChi = company.DiaChi;
+                }
+                else
+                {
+                    CustomerCompanies.Insert(0, new LegacyCompanyProfile
+                    {
+                        MaSoThue = company.MaSoThue,
+                        TenDoanhNghiep = company.Ten,
+                        DiaChi = company.DiaChi,
+                        EmailDoanhNghiep = Draft.CompanyEmail
+                    });
+                }
+            }
+
+            EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Draft.TaxCode));
+            EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Draft.CompanyName));
+            EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Draft.CompanyAddress));
+            EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => Draft.CompanyEmail));
+
+            ShowSuccessInfoMessage($"Đã tự động điền thông tin mới nhất cho MST {company.MaSoThue}.");
+        }
+        catch (Exception ex)
+        {
+            ShowErrorInfoMessage($"Không thể tải lại thông tin MST {taxCode}: {ex.Message}");
+        }
+    }
+
+   
 
     private async Task HandleSubmitAsync()
     {
@@ -418,7 +634,7 @@
             var result = await OnlineOrderService.LookupCompanyByMaSoThueAsync(taxCode);
             if (result is null)
             {
-                TaxLookupMessage = "Không tìm thấy dữ liệu phù hợp cho mã số thuế này.";
+                TaxLookupMessage = "Không tìm thấy thông tin cho mã số thuế này trên hệ thống. Quý khách vui lòng nhấn nút \"Cập nhật MST\" bên dưới để khai báo thông tin xuất Hóa đơn điện tử.";
                 TaxLookupIsError = true;
                 TaxLookupIsWarning = false;
                 return;
@@ -450,16 +666,25 @@
 
             TaxLookupResult.Add(new TaxLookupRow("Ngày cập nhật", FormatVietnameseDate(result.CreateDate), result.CreateDate));
 
-            TaxLookupMessage = "Quan trọng: Vui lòng kiểm tra kỹ thông tin bên dưới vì đây là dữ liệu dùng để xuất hóa đơn điện tử. Nếu có sai sót, xin vui lòng liên hệ với chúng tôi ngay lập tức để cập nhật.!";
+            TaxLookupMessage = "Quan trọng: Vui lòng kiểm tra kỹ Tên công ty và Địa chỉ bên dưới vì đây là dữ liệu dùng để xuất Hóa đơn điện tử. Nếu có sai sót hoặc chưa đầy đủ, quý khách vui lòng nhấn nút \"Cập nhật MST\" bên dưới để tự điều chỉnh và chịu trách nhiệm về tính chính xác của thông tin.";
             TaxLookupIsWarning = true;
             TaxLookupIsError = false;
             await InvokeAsync(StateHasChanged);
         }
         catch (Exception ex)
         {
-            TaxLookupMessage = ex.Message;
-            TaxLookupIsError = true;
-            TaxLookupIsWarning = false;
+            // Bắt trường hợp service ném lỗi "Không tìm thấy..."
+            if (ex.Message.Contains("Không tìm thấy", StringComparison.OrdinalIgnoreCase))
+            {
+                TaxLookupNotFound = true;
+                TaxLookupMessage = "Không tìm thấy thông tin mã số thuế này trên hệ thống. Quý khách vui lòng nhấn nút \"Thêm mới MST\" bên dưới để khai báo thông tin xuất Hóa đơn điện tử.";
+                TaxLookupIsWarning = true;
+            }
+            else
+            {
+                TaxLookupMessage = ex.Message;
+                TaxLookupIsError = true;
+            }
         }
         finally
         {

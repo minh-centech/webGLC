@@ -1044,6 +1044,59 @@ public sealed class LegacyCustomerPortalService
         return isActive ? "Đang hoạt động" : "Chờ kích hoạt";
     }
 
+    public async Task<string> KiemTraVaLayThongTinLenhXuatKhoAsync(string soLenhXuat, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(soLenhXuat))
+        {
+            throw new InvalidOperationException("Vui lòng nhập số lệnh xuất.");
+        }
+
+        // Gửi POST tới API nội bộ (.NET Framework)
+        var payload = new { SoLenhXuat = soLenhXuat.Trim() };
+        using var response = await _httpClient.PostAsJsonAsync("api/lenhxuatkho/kiemtra", payload, cancellationToken);
+
+        var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        // Nếu API nội bộ trả về 400 (các lỗi nghiệp vụ từ RAISERROR trong SP)
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var errorMessage = ExtractErrorMessage(responseContent);
+            throw new InvalidOperationException(errorMessage);
+        }
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new FileNotFoundException($"Không tìm thấy lệnh xuất có số: {soLenhXuat}");
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        // Trả về nguyên chuỗi JSON từ API nội bộ (hoặc deserialize sang DTO nếu bạn cần xử lý thêm ở web public)
+        return responseContent;
+    }
+
+    private static string ExtractErrorMessage(string jsonContent)
+    {
+        if (string.IsNullOrWhiteSpace(jsonContent))
+            return "Dữ liệu không hợp lệ.";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonContent);
+            if (doc.RootElement.TryGetProperty("Message", out var msgProp) ||
+                doc.RootElement.TryGetProperty("message", out msgProp))
+            {
+                return msgProp.GetString() ?? jsonContent;
+            }
+        }
+        catch
+        {
+            // Trường hợp API nội bộ trả về plain text
+        }
+
+        return jsonContent;
+    }
+
     private sealed class LenhOnlinesUpdateRequest
     {
         public long? ID { get; set; }

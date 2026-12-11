@@ -150,6 +150,7 @@
     <Content Include="Scripts\altDanhMucKhachHangDoiLenh.sql" />
     <Content Include="Scripts\altNguoiDungDoanhNghiep.sql" />
     <Content Include="Scripts\altNguoiDungDoanhNghiep_RemoveUniqueKhachHang.sql" />
+    <Content Include="Scripts\sp_TimKienLenhXuatKhoHangNhapKhau.sql" />
     <Content Include="Scripts\sp_UpsertDanhMucKhachHang.sql" />
     <Content Include="Scripts\sp_UpsertDanhMucKhachHang_Sql2014.sql" />
     <Content Include="Scripts\tblDanhMucLoaiTaiKhoanKhachHangDoiLenh.sql" />
@@ -169,6 +170,7 @@
     <Compile Include="Controllers\DanhMucKhachHangDoiLenhController.cs" />
     <Compile Include="Controllers\HealthCheckController.cs" />
     <Compile Include="Controllers\KhachHangController.cs" />
+    <Compile Include="Controllers\LenhXuatKhoController.cs" />
     <Compile Include="Controllers\StatusController.cs" />
     <Compile Include="Controllers\LenhOnlinesController.cs" />
     <Compile Include="Controllers\TaiLieuController.cs" />
@@ -179,6 +181,7 @@
     <Compile Include="Models\DanhMucKhachHangDoiLenhSavePersonalDocumentsRequest.cs" />
     <Compile Include="Models\DanhMucKhachHangDoiLenhSavePersonalProfileRequest.cs" />
     <Compile Include="Models\KhachHangUpsertRequest.cs" />
+    <Compile Include="Models\LenhXuatKhoDto.cs" />
     <Compile Include="Models\LichSuCapNhatResponse.cs" />
     <Compile Include="Models\TaiLieuModels.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
